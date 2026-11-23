@@ -64,6 +64,26 @@ describe('관리자 화면 /admin', () => {
     expect(Object.keys(names.body)).toHaveLength(41);
   });
 
+  it('작성 도우미 칸 이름표: 서식 번호는 v1 번호 안에 있고, 칸 id는 서버가 받는 형식, 이름은 비어 있지 않다', async () => {
+    const forms = (await request(app).get('/admin/form-names.json')).body as Record<string, string>;
+    const fields = (await request(app).get('/admin/field-names.json')).body as Record<string, Record<string, string>>;
+    expect(Object.keys(fields).length).toBeGreaterThanOrEqual(29); // gusring-web-v2 2026-11-16 기준 29개 서식
+    for (const [formNo, byId] of Object.entries(fields)) {
+      expect(forms[formNo], formNo).toBeTruthy();
+      for (const [id, label] of Object.entries(byId)) {
+        expect(id).toMatch(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
+        expect(label.trim().length, `${formNo}.${id}`).toBeGreaterThan(0);
+      }
+    }
+    // formKey → 번호 표: 서버가 받는 formKey 형식이고, 가리키는 번호의 칸 이름표가 있다
+    const keys = (await request(app).get('/admin/form-keys.json')).body as Record<string, number>;
+    expect(keys['birth-report']).toBe(4);
+    for (const [key, formNo] of Object.entries(keys)) {
+      expect(key).toMatch(/^[a-z0-9][a-z0-9-]{0,63}$/);
+      expect(fields[formNo], key).toBeTruthy();
+    }
+  });
+
   it('이 서버 파일만 실행하는 CSP (인라인 스크립트·외부 연결·iframe 금지)', async () => {
     const csp = (await request(app).get('/admin/')).headers['content-security-policy'];
     expect(csp).toContain("script-src 'self'");

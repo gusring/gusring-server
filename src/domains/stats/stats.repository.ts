@@ -9,6 +9,13 @@ import type { DateRange } from '../../utils/date-range.js';
 // 100만 건·366일 summary 1.08초 → 0.3~0.5초 (count(DISTINCT)는 work_mem을 넘겨 디스크 정렬을 했다). 측정: docs/performance.md
 
 const inRange = (r: DateRange) => Prisma.sql`created_at >= ${r.start} AND created_at < ${r.end}`;
+
+/**
+ * 서식 하나로 묶는 기준. 서식 번호(form_no)가 있으면 번호로, 없으면 form_key로 묶는다.
+ * gusring-web(v1)은 번호만, 작성 도우미(v2)는 번호와 form_key를 같이 보내므로 번호로 합쳐야 같은 서식이 한 줄이 된다.
+ * v2는 서식 하나를 목록 여러 항목이 같이 쓰면(24·26번) 같은 번호에 form_key가 둘일 수 있어서, 보여 줄 form_key는 min()으로 하나 고른다.
+ */
+const FORM_GROUP = Prisma.sql`form_no, CASE WHEN form_no IS NULL THEN form_key END`;
 export const TOP = 20;
 
 type Row = Record<string, unknown>;
@@ -32,12 +39,12 @@ export const statsRepository = {
   forms: (r: DateRange, lang?: Lang) => {
     const langFilter = lang ? Prisma.sql`AND lang = CAST(${lang} AS lang)` : Prisma.empty;
     return prisma().$queryRaw<{ form_key: string | null; form_no: number | null; views: bigint; downloads: bigint }[]>`
-      SELECT form_key, form_no,
+      SELECT min(form_key) AS form_key, form_no,
              count(*) FILTER (WHERE type = 'form_view')     AS views,
              count(*) FILTER (WHERE type = 'form_download') AS downloads
       FROM usage_event
       WHERE type IN ('form_view', 'form_download') AND ${inRange(r)} ${langFilter}
-      GROUP BY form_key, form_no
+      GROUP BY ${FORM_GROUP}
       ORDER BY views DESC, downloads DESC, form_no NULLS LAST, form_key NULLS LAST`;
   },
 
@@ -77,28 +84,29 @@ export const statsRepository = {
     GROUP BY 1 ORDER BY count DESC, term LIMIT ${TOP}`,
 
   fillForms: (r: DateRange) => prisma().$queryRaw<Row[]>`
-    SELECT form_key, form_no,
+    SELECT min(form_key) AS form_key, form_no,
            count(*) FILTER (WHERE type = 'fill_start')                     AS starts,
            count(*) FILTER (WHERE type = 'fill_preview')                   AS previews,
            count(*) FILTER (WHERE type IN ('fill_png_save', 'fill_print')) AS outputs,
            count(*) FILTER (WHERE type = 'fill_reset')                     AS resets
     FROM usage_event
     WHERE type IN ('fill_start', 'fill_preview', 'fill_png_save', 'fill_print', 'fill_reset') AND ${inRange(r)}
-    GROUP BY form_key, form_no ORDER BY starts DESC, form_key NULLS LAST`,
+    GROUP BY ${FORM_GROUP} ORDER BY starts DESC, form_no NULLS LAST, form_key NULLS LAST`,
 
-  topFields: (r: DateRange) => prisma().$queryRaw<{ form_key: string | null; field_id: string; opens: bigint }[]>`
-    SELECT form_key, field_id, count(*) AS opens
+  topFields: (r: DateRange) =>
+    prisma().$queryRaw<{ form_key: string | null; form_no: number | null; field_id: string; opens: bigint }[]>`
+    SELECT min(form_key) AS form_key, form_no, field_id, count(*) AS opens
     FROM usage_event WHERE type = 'field_open' AND ${inRange(r)}
-    GROUP BY form_key, field_id ORDER BY opens DESC, form_key, field_id LIMIT ${TOP}`,
+    GROUP BY ${FORM_GROUP}, field_id ORDER BY opens DESC, form_no NULLS LAST, form_key NULLS LAST, field_id LIMIT ${TOP}`,
 
   formsByLang: (r: DateRange) => prisma().$queryRaw<
     { form_key: string | null; form_no: number | null; lang: string | null; views: bigint; downloads: bigint }[]
   >`
-    SELECT form_key, form_no, lang::text AS lang,
+    SELECT min(form_key) AS form_key, form_no, lang::text AS lang,
            count(*) FILTER (WHERE type = 'form_view')     AS views,
            count(*) FILTER (WHERE type = 'form_download') AS downloads
     FROM usage_event
     WHERE type IN ('form_view', 'form_download') AND ${inRange(r)}
-    GROUP BY form_key, form_no, lang
-    ORDER BY form_no NULLS LAST, form_key NULLS LAST, lang NULLS LAST`,
+    GROUP BY ${FORM_GROUP}, lang
+    ORDER BY form_no NULLS LAST, CASE WHEN form_no IS NULL THEN min(form_key) END NULLS LAST, lang NULLS LAST`,
 };
