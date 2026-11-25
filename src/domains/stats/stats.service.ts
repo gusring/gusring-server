@@ -68,7 +68,7 @@ export const statsService = {
         outputs: n(x.outputs),
         resets: n(x.resets),
       })),
-      topFields: fields.map((x) => ({ formKey: x.form_key, fieldId: x.field_id, opens: n(x.opens) })),
+      topFields: fields.map((x) => ({ formKey: x.form_key, formNo: x.form_no, fieldId: x.field_id, opens: n(x.opens) })),
     };
   },
 

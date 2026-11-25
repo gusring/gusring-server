@@ -12,6 +12,8 @@ const $ = (sel) => document.querySelector(sel);
 const fmt = (n) => Number(n).toLocaleString('ko-KR');
 
 let formNames = {};
+let fieldNames = {}; // 서식 번호 → 칸 id → 한국어 칸 이름 (작성 도우미, scripts/gen-field-names.mts)
+let formKeys = {}; // 작성 도우미 formKey → 서식 번호 (번호 없이 온 옛 기록용)
 /** 지금 로그인한 관리자 { username, role, mustChangePassword } */
 let me = null;
 const ROLE_NAMES = { manager: '계정 관리자', staff: '일반 관리자' };
@@ -99,9 +101,17 @@ function setDays(days) {
 }
 const rangeQuery = () => `from=${encodeURIComponent($('#from').value)}&to=${encodeURIComponent($('#to').value)}`;
 
-const formLabel = (formNo, formKey) => {
-  if (formNo !== null && formNo !== undefined) return `${formNo}. ${formNames[formNo] || '(이름 없음)'}`;
+/** 서식 번호. 없으면 formKey로 찾는다 */
+const formNoOf = (formNo, formKey) => (formNo !== null && formNo !== undefined ? formNo : (formKey && formKeys[formKey]) || null);
+const formLabel = (rawNo, formKey) => {
+  const formNo = formNoOf(rawNo, formKey);
+  if (formNo !== null) return `${formNo}. ${formNames[formNo] || '(이름 없음)'}`;
   return formKey || '(서식 없음)';
+};
+/** 칸 id를 원본 서식의 칸 이름으로. 표에 없으면 id 그대로 */
+const fieldLabel = (rawNo, formKey, fieldId) => {
+  const formNo = formNoOf(rawNo, formKey);
+  return (formNo !== null && fieldNames[formNo]?.[fieldId]) || fieldId;
 };
 
 // ── 그리기 ──
@@ -188,15 +198,34 @@ function table(target, head, rows) {
   );
 }
 
-function renderForms(items) {
+/**
+ * 번호 없이 formKey로만 온 옛 기록을 번호로 찾은 줄에 합친다 (서버는 번호가 있는 기록만 번호로 묶는다).
+ * extra: 서식 말고 더 나눌 기준 (칸 id 등). nums: 더할 숫자 칸. 합친 뒤 sortKey가 큰 순
+ */
+function mergeByForm(rows, nums, sortKey, extra = () => '') {
+  const out = new Map();
+  for (const r of rows) {
+    const formNo = formNoOf(r.formNo, r.formKey);
+    const id = `${formNo ?? `k:${r.formKey}`}|${extra(r)}`;
+    const cur = out.get(id);
+    if (!cur) out.set(id, { ...r, formNo });
+    else for (const k of nums) cur[k] += r[k];
+  }
+  return [...out.values()].sort((a, b) => b[sortKey] - a[sortKey]);
+}
+
+function renderForms(rawItems) {
+  const items = mergeByForm(rawItems, ['views', 'downloads'], 'views');
   table('#forms', [['서식'], ['조회', 1], ['다운로드', 1], ['다운로드율', 1]],
     items.map((x) => [formLabel(x.formNo, x.formKey), fmt(x.views), fmt(x.downloads), x.views ? `${Math.round((x.downloads / x.views) * 100)}%` : '-']));
 }
 
 function renderFill(data) {
+  const forms = mergeByForm(data.forms, ['starts', 'previews', 'outputs', 'resets'], 'starts');
+  const topFields = mergeByForm(data.topFields, ['opens'], 'opens', (f) => f.fieldId);
   table('#fill', [['서식'], ['시작', 1], ['미리보기', 1], ['저장·인쇄', 1], ['초기화', 1]],
-    data.forms.map((x) => [formLabel(x.formNo, x.formKey), fmt(x.starts), fmt(x.previews), fmt(x.outputs), fmt(x.resets)]));
-  terms('#fields', data.topFields.map((f) => ({ label: `${f.formKey || ''} · ${f.fieldId}`, count: f.opens })));
+    forms.map((x) => [formLabel(x.formNo, x.formKey), fmt(x.starts), fmt(x.previews), fmt(x.outputs), fmt(x.resets)]));
+  terms('#fields', topFields.map((f) => ({ label: `${formLabel(f.formNo, f.formKey)} · ${fieldLabel(f.formNo, f.formKey, f.fieldId)}`, count: f.opens })));
 }
 
 // ── 피드백 ──
@@ -240,7 +269,7 @@ function feedbackItem(f) {
       el('span', {}, TYPE_NAMES[f.type] || f.type),
       el('span', {}, LANG_NAMES[f.lang] || f.lang),
       where && el('span', {}, where),
-      f.fieldId && el('span', {}, `칸 ${f.fieldId}`),
+      f.fieldId && el('span', { title: f.fieldId }, `칸 ${fieldLabel(f.formNo, f.formKey, f.fieldId)}`),
       el('time', { datetime: f.createdAt }, new Date(f.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }))),
     el('p', { class: 'fb-msg' }, f.message),
     el('div', { class: 'fb-actions' }, select, remove));
@@ -407,9 +436,8 @@ const fetchMe = () => call('/auth/me').then((r) => (r.ok ? r.json() : null)).cat
 // ── 시작 ──
 document.addEventListener('DOMContentLoaded', async () => {
   for (const [code, name] of Object.entries(LANG_NAMES)) $('#forms-lang').append(el('option', { value: code }, name));
-  try {
-    formNames = await (await fetch('form-names.json')).json();
-  } catch { /* 이름 없이 번호만 */ }
+  [formNames, fieldNames, formKeys] = await Promise.all(['form-names.json', 'field-names.json', 'form-keys.json'].map((f) =>
+    fetch(f).then((r) => r.json()).catch(() => ({})))); // 못 받으면 이름 없이 번호·id만
 
   setDays(30);
   for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', () => { setDays(Number(b.dataset.days)); loadAll(); });
