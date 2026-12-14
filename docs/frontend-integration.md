@@ -57,7 +57,7 @@ else { /* NETWORK_ERROR 등: 잠시 후 다시 */ }
 ## 알아 둘 것
 
 - 검색이 두 번 기록된다: gusring-web `src/App.tsx`의 검색어 useEffect와 `src/features/forms/components/ListView.tsx`의 useEffect가 둘 다 300ms 뒤 `trackSearch`를 부른다 (2026-11-03 기준). GA4에도 지금 두 번 잡히고 있어 한 곳을 지워야 한다
-- 운영 서버의 CORS는 `https://gusring-guide.vercel.app`만 허용한다. 로컬 프론트(3000)는 로컬 서버(`npm run dev`, 4000)에 붙인다
+- 운영 서버의 CORS는 `https://gusring-guide.vercel.app`(v1), `https://gusring.kro.kr`·`https://gusring-web-v2.vercel.app`(v2)만 허용한다. 로컬 프론트(3000·5173)는 로컬 서버(`npm run dev`, 4000)에 붙인다
 - 이용 기록은 `text/plain`으로 보내서 CORS 사전 요청 없이 간다. 응답을 읽지 않으므로 실패해도 화면에 영향이 없다
 - 서버가 거부할 값(체류 3600초 초과, 서식 번호 범위 밖, 빈 검색어 등)은 모듈이 보내기 전에 고치거나 그 이벤트만 버린다
 - 속도 제한: 같은 IP 이벤트 분당 60(순간 40), 피드백 분당 10(순간 5) + 10분 5건
