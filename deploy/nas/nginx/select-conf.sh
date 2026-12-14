@@ -10,6 +10,19 @@ has_cert() { [ -f "/etc/letsencrypt/live/$1/fullchain.pem" ]; }
 
 if has_cert "$API_DOMAIN"; then
   cp /etc/gusring-nginx/https.conf.template "$out"
+  # 429(@too_many)에 붙일 CORS 출처: 앱과 같은 CORS_ORIGIN 목록에 있을 때만 그대로 돌려주고, 아니면 빈 값(헤더 없음)
+  # 목록 값은 http(s)://호스트[:포트] 모양만 넣는다 (설정 파일에 다른 내용이 끼지 않게)
+  {
+    printf '\nmap $http_origin $cors_allow_origin {\n    default "";\n'
+    for o in $(printf '%s' "${CORS_ORIGIN:-}" | tr ',' ' '); do
+      if printf '%s' "$o" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$'; then
+        printf '    "%s" $http_origin;\n' "$o"
+      else
+        echo "[gusring] CORS_ORIGIN 값 건너뜀 ($o)" >&2
+      fi
+    done
+    printf '}\n'
+  } >> "$out"
   for d in $API_DOMAIN ${EXTRA_DOMAINS:-}; do
     if has_cert "$d"; then
       # ${SITE_DOMAIN}만 바꾼다 (Nginx 자체 변수 $host 등은 그대로)

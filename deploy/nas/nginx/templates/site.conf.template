@@ -43,9 +43,10 @@ server {
         # 앱과 같은 실패 형식 (src/constants/error-code.ts의 COMMON_TOO_MANY_REQUESTS)
         default_type application/json;
         # 앱을 거치지 않아 CORS 헤더가 없으면 브라우저가 응답을 막아 "서버에 연결할 수 없음"으로 보인다.
-        # 쿠키 허용(Allow-Credentials) 없이 안내문만 돌려주므로 요청한 출처를 그대로 돌려줘도 된다
+        # 앱과 같은 허용 목록(CORS_ORIGIN)에 있는 출처만 돌려준다. $cors_allow_origin은 select-conf.sh가 만드는 map이고,
+        # 목록 밖이면 빈 값이라 헤더가 붙지 않는다 (아무 출처나 돌려주면 웹 취약점 점검에서 지적되는 형태)
         # location 안에 add_header를 쓰면 server의 add_header가 빠지므로 보안 헤더도 다시 넣는다
-        add_header Access-Control-Allow-Origin $http_origin always;
+        add_header Access-Control-Allow-Origin $cors_allow_origin always;
         add_header Vary Origin always;
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options "nosniff" always;

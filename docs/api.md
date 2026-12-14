@@ -95,7 +95,7 @@
 | `COMMON_BAD_REQUEST` | 400 | 본문을 JSON으로 읽을 수 없음 |
 | `COMMON_NOT_FOUND` | 404 | 없는 경로 |
 | `COMMON_PAYLOAD_TOO_LARGE` | 413 | 본문이 100KB(이벤트 text/plain은 64KB, 서식 정의 1MB, 서식 이미지 4MB)를 넘음 |
-| `COMMON_TOO_MANY_REQUESTS` | 429 | Nginx 속도 제한 (이벤트 분당 60·순간 40, 피드백 분당 10·순간 5, 공개 서식·이미지 분당 120·순간 60) |
+| `COMMON_TOO_MANY_REQUESTS` | 429 | Nginx 속도 제한 (이벤트 분당 60·순간 40, 피드백 분당 10·순간 5, 로그인 분당 10·순간 5, 공개 서식·이미지 분당 600·순간 200. CORS 사전 요청(OPTIONS)은 세지 않고, 허용 목록 출처에는 이 응답에도 CORS 헤더가 붙는다) |
 | `COMMON_INTERNAL_ERROR` | 500 | 서버 오류. 내부 정보는 응답에 넣지 않고 서버 로그에만 |
 | `COMMON_NOT_READY` | 503 | Nginx: HTTPS 인증서 발급 전 |
 | `AUTH_ADMIN_REQUIRED` | 401 | 로그인하지 않았거나 세션이 끝남, 토큰이 틀림 |
