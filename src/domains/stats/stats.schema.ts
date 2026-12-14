@@ -54,6 +54,6 @@ export const fillData = z
     forms: z.array(
       z.object({ formKey: nullableFormKey, formNo: nullableFormNo, starts: z.number(), previews: z.number(), outputs: z.number(), resets: z.number() }),
     ),
-    topFields: z.array(z.object({ formKey: nullableFormKey, fieldId: z.string(), opens: z.number() })).openapi({ description: '안내를 많이 연 칸' }),
+    topFields: z.array(z.object({ formKey: nullableFormKey, formNo: nullableFormNo, fieldId: z.string(), opens: z.number() })).openapi({ description: '안내를 많이 연 칸' }),
   })
   .openapi('StatsFill');

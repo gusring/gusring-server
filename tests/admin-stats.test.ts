@@ -124,8 +124,69 @@ describe('GET /api/v1/admin/stats/fill', () => {
       { formKey: 'birth-report', formNo: null, starts: 1, previews: 1, outputs: 2, resets: 0 },
     ]);
     expect(res.body.data.topFields).toEqual([
-      { formKey: 'birth-report', fieldId: 'childNameKo', opens: 2 },
-      { formKey: 'birth-report', fieldId: 'sex', opens: 1 },
+      { formKey: 'birth-report', formNo: null, fieldId: 'childNameKo', opens: 2 },
+      { formKey: 'birth-report', formNo: null, fieldId: 'sex', opens: 1 },
+    ]);
+  });
+});
+
+describe('v1·v2 기록을 서식 번호로 합친다', () => {
+  // v1(gusring-web)은 formNo만, v2(작성 도우미)는 formNo와 formKey를 같이 보낸다.
+  // v2 24번은 목록 항목 key(seal-change-report)와 서식 id(seal-status-report)가 달라 저장·인쇄만 다른 formKey로 온다.
+  async function seedMixed() {
+    const at = (m: number) => kst(`2026-11-05T10:${String(m).padStart(2, '0')}:00`);
+    await prisma().usageEvent.createMany({
+      data: [
+        { visitorId: VISITOR, createdAt: at(0), type: 'form_view', lang: 'ja', formNo: 4 },
+        { visitorId: VISITOR, createdAt: at(1), type: 'form_download', lang: 'ja', formNo: 4 },
+        { visitorId: VISITOR2, createdAt: at(2), type: 'form_view', lang: 'vi', formNo: 4, formKey: 'birth-report' },
+        { visitorId: VISITOR2, createdAt: at(3), type: 'fill_start', lang: 'vi', formNo: 4, formKey: 'birth-report' },
+        { visitorId: VISITOR2, createdAt: at(4), type: 'field_open', lang: 'vi', formNo: 4, formKey: 'birth-report', fieldId: 'sex' },
+        { visitorId: VISITOR2, createdAt: at(5), type: 'form_view', lang: 'vi', formNo: 24, formKey: 'seal-change-report' },
+        { visitorId: VISITOR2, createdAt: at(6), type: 'fill_start', lang: 'vi', formNo: 24, formKey: 'seal-change-report' },
+        { visitorId: VISITOR2, createdAt: at(7), type: 'field_open', lang: 'vi', formNo: 24, formKey: 'seal-change-report', fieldId: 'targetName' },
+        { visitorId: VISITOR2, createdAt: at(8), type: 'fill_preview', lang: 'vi', formNo: 24, formKey: 'seal-change-report' },
+        { visitorId: VISITOR2, createdAt: at(9), type: 'fill_png_save', lang: 'vi', formNo: 24, formKey: 'seal-status-report' },
+        { visitorId: VISITOR2, createdAt: at(10), type: 'fill_print', lang: 'vi', formNo: 24, formKey: 'seal-status-report' },
+      ],
+    });
+  }
+
+  it('서식별: 같은 번호는 한 줄', async () => {
+    await seedMixed();
+    const res = await get('/api/v1/admin/stats/forms?from=2026-11-05&to=2026-11-05');
+    expect(res.body.data.items).toEqual([
+      { formKey: 'birth-report', formNo: 4, views: 2, downloads: 1 },
+      { formKey: 'seal-change-report', formNo: 24, views: 1, downloads: 0 },
+    ]);
+  });
+
+  it('작성 도우미: formKey가 달라도 번호가 같으면 한 줄, 칸에도 번호가 붙는다', async () => {
+    await seedMixed();
+    const res = await get('/api/v1/admin/stats/fill?from=2026-11-05&to=2026-11-05');
+    expect(res.body.data.forms).toEqual([
+      { formKey: 'birth-report', formNo: 4, starts: 1, previews: 0, outputs: 0, resets: 0 },
+      { formKey: 'seal-change-report', formNo: 24, starts: 1, previews: 1, outputs: 2, resets: 0 },
+    ]);
+    expect(res.body.data.topFields).toEqual([
+      { formKey: 'birth-report', formNo: 4, fieldId: 'sex', opens: 1 },
+      { formKey: 'seal-change-report', formNo: 24, fieldId: 'targetName', opens: 1 },
+    ]);
+  });
+
+  it('CSV도 번호로 합친다', async () => {
+    await seedMixed();
+    const res = await get('/api/v1/admin/stats/export?from=2026-11-05&to=2026-11-05').buffer(true).parse((r, cb) => {
+      let data = '';
+      r.setEncoding('utf8');
+      r.on('data', (c: string) => (data += c));
+      r.on('end', () => cb(null, data));
+    });
+    expect((res.body as string).slice(1).split('\r\n').filter(Boolean)).toEqual([
+      'form_key,form_no,lang,views,downloads',
+      ',4,ja,1,1',
+      'birth-report,4,vi,1,0',
+      'seal-change-report,24,vi,1,0',
     ]);
   });
 });

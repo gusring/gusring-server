@@ -20,6 +20,7 @@
 - 관리자 API는 로그인 쿠키(관리자 화면 `/admin`) 또는 `Authorization: Bearer <ADMIN_TOKEN>`(스크립트용, 선택). 아래 "관리자 로그인" 참고
 - 서식에 적는 값(이름·주민등록번호 등)은 받지 않는다. 정의되지 않은 칸이 섞이면 거부한다
 - 통계 기간 `from`·`to`는 `YYYY-MM-DD` 한국 날짜, `to` 포함, 기본 최근 30일, 최대 366일
+- 서식별 통계(forms·fill·export, 안내를 많이 연 칸)는 서식 번호(`formNo`)가 있으면 번호로 묶는다. gusring-web(v1)은 번호만, 작성 도우미(v2)는 번호와 `formKey`를 같이 보내므로 같은 서식이 한 줄이 된다. 응답의 `formKey`는 그 번호로 들어온 것 중 하나(사전순 첫 번째)이고, v1 기록만 있으면 `null`. `topFields`에도 `formNo`가 붙는다
 
 ## 목록
 

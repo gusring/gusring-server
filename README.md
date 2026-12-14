@@ -78,7 +78,8 @@ src/
 │   └── <도메인>/           #   route · controller · service · repository · schema
 └── generated/prisma/       # Prisma 생성 코드 (git 제외)
 prisma/                     # schema.prisma · migrations
-public/admin/               # 관리자 통계 화면 (HTML·CSS·JS, 서식 이름표는 scripts/gen-form-names.mjs로)
+public/admin/               # 관리자 통계 화면 (HTML·CSS·JS). 서식 이름표는 scripts/gen-form-names.mjs(v1),
+                            #   작성 도우미 칸 이름표·formKey 표는 scripts/gen-field-names.mts(v2)로 만든다
 tests/                      # 실제 DB에 붙인 테스트
 examples/gusring-api.ts     # 프론트에 복사해 쓰는 연결 모듈 (docs/frontend-integration.md)
 scripts/perf/               # 통계 성능 시험 (docs/performance.md)
