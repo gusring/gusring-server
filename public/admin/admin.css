@@ -89,7 +89,7 @@ a.link-button:hover { border-color: var(--accent); }
 .bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .bars li { display: grid; grid-template-columns: 80px 1fr 48px; gap: 8px; align-items: center; }
 .bars .track { background: var(--accent-soft); border-radius: 4px; height: 12px; overflow: hidden; }
-.bars .fill { background: var(--series-a); height: 100%; }
+.bars .fill { display: block; background: var(--series-a); height: 100%; }
 .bars .num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .terms { margin: 0; padding-left: 20px; }
