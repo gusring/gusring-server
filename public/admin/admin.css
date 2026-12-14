@@ -12,21 +12,7 @@
   --radius: 12px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161614;
-    --card: #20201e;
-    --text: #ecece6;
-    --muted: #a3a39c;
-    --line: #33332f;
-    --accent: #f2c230;
-    --accent-soft: #3a3115;
-    --series-a: #f2c230;
-    --series-b: #7da2f0;
-    --danger: #ef6b62;
-    color-scheme: dark;
-  }
-}
+/* 관리자 화면은 일반 모드로 고정한다 (서식 관리 화면 /admin/forms/와 같게) */
 
 * { box-sizing: border-box; }
 body {
