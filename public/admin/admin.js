@@ -168,13 +168,16 @@ function renderDaily(days) {
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': '날짜별 방문자와 서식 조회' });
   root.append(svg('line', { class: 'axis', x1: L, x2: W - R, y1: H - B, y2: H - B }));
   for (const v of [0, Math.round(max / 2), max]) {
+    if (v > 0) root.append(svg('line', { class: 'grid-line', x1: L, x2: W - R, y1: y(v), y2: y(v) }));
     const t = svg('text', { class: 'tick', x: L - 6, y: y(v) + 3, 'text-anchor': 'end' });
     t.textContent = fmt(v);
     root.append(t);
   }
   days.forEach((d, i) => {
-    const x = L + i * step;
-    const bar = svg('rect', { class: 'bar', x: x + step * 0.15, width: Math.max(1, step * 0.7), y: y(d.visitors), height: H - B - y(d.visitors) });
+    // 막대가 넓은 화면에서 서로 붙은 상자처럼 보이지 않게 폭을 제한하고, 값이 작아도 보이게 최소 높이를 둔다
+    const bw = Math.max(2, Math.min(step * 0.6, 24));
+    const h = d.visitors > 0 ? Math.max(3, H - B - y(d.visitors)) : 0;
+    const bar = svg('rect', { class: 'bar', x: L + i * step + (step - bw) / 2, width: bw, y: H - B - h, height: h, rx: Math.min(3, bw / 2) });
     const tip = svg('title');
     tip.textContent = `${d.day} 방문자 ${fmt(d.visitors)} · 조회 ${fmt(d.views)} · 다운로드 ${fmt(d.downloads)}`;
     bar.append(tip);
