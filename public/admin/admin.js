@@ -150,13 +150,23 @@ function svg(tag, attrs = {}) {
   return node;
 }
 
+// 그래프는 실제 화면 폭으로 그린다. 고정 폭을 늘려 맞추면(preserveAspectRatio none) 글자·선이 찌그러진다
+let lastDays = null;
+let resizeTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (lastDays) renderDaily(lastDays); }, 150);
+});
+
 function renderDaily(days) {
-  const W = 800, H = 220, L = 36, B = 22, T = 8;
+  lastDays = days;
+  const box = $('#daily');
+  const W = Math.max(280, Math.round(box.clientWidth || 800)), H = 220, L = 36, R = 8, B = 22, T = 16;
   const max = Math.max(1, ...days.map((d) => Math.max(d.visitors, d.views)));
-  const step = (W - L) / Math.max(1, days.length);
+  const step = (W - L - R) / Math.max(1, days.length);
   const y = (v) => T + (H - T - B) * (1 - v / max);
-  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': '날짜별 방문자와 서식 조회' });
-  root.append(svg('line', { class: 'axis', x1: L, x2: W, y1: H - B, y2: H - B }));
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': '날짜별 방문자와 서식 조회' });
+  root.append(svg('line', { class: 'axis', x1: L, x2: W - R, y1: H - B, y2: H - B }));
   for (const v of [0, Math.round(max / 2), max]) {
     const t = svg('text', { class: 'tick', x: L - 6, y: y(v) + 3, 'text-anchor': 'end' });
     t.textContent = fmt(v);
@@ -170,7 +180,8 @@ function renderDaily(days) {
     bar.append(tip);
     root.append(bar);
   });
-  const every = Math.ceil(days.length / 8);
+  // 날짜 글자(약 40px)가 겹치지 않게 폭에 맞춰 건너뛴다
+  const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((W - L - R) / 56))));
   days.forEach((d, i) => {
     if (i % every !== 0) return;
     const t = svg('text', { class: 'tick', x: L + i * step + step / 2, y: H - 6, 'text-anchor': 'middle' });
