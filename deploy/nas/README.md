@@ -6,7 +6,7 @@
 |---|---|
 | 폴더 | `/share/Container/gusring` |
 | 공인 IP | `223.194.166.7` (QNAP 고정 IP 네트워크 `qnet-static-bond0-272384`에 Nginx만 붙음) |
-| 도메인 | `api.gusring.kro.kr` (내도메인.한국, A 레코드 → 공인 IP). `gusring.kro.kr`은 이용자 사이트(Vercel) |
+| 도메인 | `api.gusring.kro.kr` (내도메인.한국, A 레코드 → 공인 IP). `gusring.kro.kr`은 이용자 사이트 v2 (Vercel `gusring-web-v2` 프로젝트, 2026-12-14부터. v1은 `gusring-guide.vercel.app`) |
 | 인증서 | ZeroSSL (kro.kr은 Let's Encrypt 발급 한도에 자주 걸림) |
 
 ```text
@@ -51,6 +51,9 @@ bash deploy/nas/deploy.sh            # 현재 커밋 배포 (약 2분)
 bash deploy/nas/deploy.sh rollback   # 바로 전 버전으로 (한 번 더 하면 다시 최신으로)
 ```
 
+NAS SSH(22)는 학교망 밖에서 공개 주소(`dongyang.mycloudnas.com`)로 닿지 않는다 (2026-12-12 확인: 시간 초과).
+NAS의 OpenVPN(QVPN)에 붙은 뒤 VPN 안쪽 주소로 접속한다: `NAS=gkdmsgus@10.8.0.1 bash deploy/nas/deploy.sh`
+
 커밋 안 된 변경이 있으면 멈춘다 → 타입 검사·테스트 → 이미지 빌드 → NAS DB 백업 → 이미지 전송
 → 설정 복사(`.env` 제외) → `TAG` 바꾸고 재시작(이전 값은 `PREV_TAG`) → HTTPS 확인.
 마이그레이션은 `migrate`가 서버보다 먼저 한 번 돈다. 2026-11-03 실제 배포·되돌리기 양방향 확인.
@@ -66,7 +69,8 @@ curl -s https://api.gusring.kro.kr/health
 - 관리자 통계 화면: https://api.gusring.kro.kr/admin (관리자 아이디·비밀번호로 로그인)
 - API 문서: https://api.gusring.kro.kr/api-docs
 - 서식 정의 처음 옮기기 (한 번, 같은 key는 건너뛰므로 다시 돌려도 됨): `docker compose cp <내보낸 폴더> app:/tmp/forms` → `docker compose exec app node dist/cli/forms-import.js /tmp/forms`
-- 이용자 사이트가 서식 이미지를 캔버스로 저장하려면 `.env`의 `CORS_ORIGIN`에 `https://gusring.kro.kr`가 있어야 한다
+- 이용자 사이트가 서식 목록을 받고 서식 이미지를 캔버스로 저장하려면 `.env`의 `CORS_ORIGIN`에 그 주소가 있어야 한다. 지금은 `https://gusring.kro.kr`(v2), `https://gusring-web-v2.vercel.app`(v2 Vercel 기본 주소), `https://gusring-guide.vercel.app`(v1). 바꾼 뒤 `docker compose up -d app`
+- 서식 정의는 2026-12-14에 v2 커밋 `64686ec`에서 `npm run export:forms`로 뽑아 29개를 넣었다 (공개 29 · 실패 0). 이후 서식은 관리 화면(https://api.gusring.kro.kr/admin/forms/)에서 고치고 게시한다
 - 서식이 늘거나 이름이 바뀌면 관리자 화면 이름표를 다시 만든다: `node scripts/gen-form-names.mjs ../gusring-web/src/features/forms/data/forms.ts`
 
 ## 관리자 계정
