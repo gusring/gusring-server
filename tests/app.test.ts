@@ -124,7 +124,7 @@ describe('서식 관리 화면 /admin/forms', () => {
 
   it('관리자 화면에 서식 관리로 가는 링크가 있고, 기존 화면은 그대로', async () => {
     const page = await request(app).get('/admin/');
-    expect(page.text).toContain('<a href="forms/" class="link-button">서식 관리</a>');
+    expect(page.text).toMatch(/<a href="forms\/">.*서식 관리<\/a>/);
     expect(page.text).toContain('<script src="admin.js" defer></script>');
   });
 });

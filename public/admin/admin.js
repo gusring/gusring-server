@@ -47,10 +47,11 @@ function el(tag, attrs = {}, ...children) {
 /** 로그인 화면으로 갈 때 이전 사람의 데이터를 화면에서 지운다 (같은 컴퓨터를 다음 사람이 쓸 때 보이지 않게) */
 function clearApp() {
   me = null;
-  for (const id of ['#cards', '#daily', '#langs', '#forms', '#fill', '#fields', '#search-top', '#search-zero', '#feedbacks', '#audit', '#users', '#nu-msg', '#status', '#who']) {
+  for (const id of ['#cards', '#daily', '#langs', '#forms', '#fill', '#fields', '#search-top', '#search-zero', '#feedbacks', '#audit', '#users', '#status', '#who']) {
     $(id).replaceChildren();
   }
   $('#fb-page').textContent = '';
+  $('#audit-page').textContent = '';
   $('#menu-users').hidden = true;
   $('#fb-new').hidden = true;
 }
@@ -244,22 +245,34 @@ function renderFill(data) {
 }
 
 // ── 피드백 ──
+const fmtTime = (d) => new Date(d).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short' });
+
+/** 목록 아래 「총 N건 · 1/3쪽」과 이전·다음 버튼 */
+function pager(prefix, page) {
+  const pages = Math.max(1, Math.ceil(page.total / PAGE));
+  $(`#${prefix}-page`).textContent = `총 ${fmt(page.total)}건${pages > 1 ? ` · ${Math.floor(page.offset / PAGE) + 1} / ${pages}쪽` : ''}`;
+  $(`#${prefix}-prev`).disabled = page.offset === 0;
+  $(`#${prefix}-next`).disabled = page.offset + PAGE >= page.total;
+  $(`#${prefix}-prev`).parentElement.hidden = pages <= 1;
+}
+
+/** 빈 목록은 표 안에 한 줄로 */
+const emptyRow = (cols, text) => el('tr', {}, el('td', { colspan: String(cols), class: 'empty-row' }, text));
+
 async function loadFeedbacks() {
   const status = $('#fb-status').value;
   const q = new URLSearchParams({ offset: String(fbOffset), limit: String(PAGE) });
   if (status) q.set('status', status);
   const { data, page } = await api(`/feedbacks?${q}`);
   $('#feedbacks').replaceChildren(
-    ...(data.length === 0 ? [el('li', { class: 'muted' }, '피드백이 없습니다.')] : data.map(feedbackItem)),
+    el('thead', {}, el('tr', {}, ['받은 시각', '상태', '종류', '언어', '서식 · 칸', '내용', ''].map((h) => el('th', {}, h)))),
+    el('tbody', {}, data.length === 0 ? emptyRow(7, status ? '이 상태의 의견이 없습니다.' : '받은 의견이 없습니다.') : data.map(feedbackRow)),
   );
-  const pages = Math.max(1, Math.ceil(page.total / PAGE));
-  $('#fb-page').textContent = `${Math.floor(page.offset / PAGE) + 1} / ${pages} (전체 ${fmt(page.total)})`;
-  $('#fb-prev').disabled = page.offset === 0;
-  $('#fb-next').disabled = page.offset + PAGE >= page.total;
+  pager('fb', page);
 }
 
-function feedbackItem(f) {
-  const select = el('select', { 'aria-label': '처리 상태' },
+function feedbackRow(f) {
+  const select = el('select', { 'aria-label': '처리 상태', class: `status-select ${f.status}` },
     Object.entries(STATUS_NAMES).map(([v, name]) => {
       const o = el('option', { value: v }, name);
       if (v === f.status) o.selected = true;
@@ -269,7 +282,7 @@ function feedbackItem(f) {
     await api(`/feedbacks/${f.id}`, { method: 'PATCH', body: JSON.stringify({ status: select.value }) });
     await Promise.all([loadFeedbacks(), loadAudit(), loadNewCount()]);
   }, '상태를 바꿨습니다.'));
-  const remove = el('button', { type: 'button', class: 'danger' }, '삭제');
+  const remove = el('button', { type: 'button', class: 'danger small-btn' }, '삭제');
   remove.addEventListener('click', () => {
     if (!confirm('이 피드백을 지울까요? 되돌릴 수 없습니다.')) return;
     run(async () => {
@@ -277,17 +290,18 @@ function feedbackItem(f) {
       await Promise.all([loadFeedbacks(), loadAudit(), loadNewCount()]);
     }, '피드백을 삭제했습니다.');
   });
-  const where = f.formNo !== null || f.formKey ? formLabel(f.formNo, f.formKey) : null;
-  return el('li', {},
-    el('div', { class: 'fb-meta' },
-      el('span', { class: `badge ${f.status}` }, STATUS_NAMES[f.status] || f.status),
-      el('span', {}, TYPE_NAMES[f.type] || f.type),
-      el('span', {}, LANG_NAMES[f.lang] || f.lang),
-      where && el('span', {}, where),
-      f.fieldId && el('span', { title: f.fieldId }, `칸 ${fieldLabel(f.formNo, f.formKey, f.fieldId)}`),
-      el('time', { datetime: f.createdAt }, new Date(f.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }))),
-    el('p', { class: 'fb-msg' }, f.message),
-    el('div', { class: 'fb-actions' }, select, remove));
+  const where = [
+    f.formNo !== null || f.formKey ? formLabel(f.formNo, f.formKey) : null,
+    f.fieldId ? `칸 ${fieldLabel(f.formNo, f.formKey, f.fieldId)}` : null,
+  ].filter(Boolean).join(' · ');
+  return el('tr', {},
+    el('td', {}, el('time', { datetime: f.createdAt }, fmtTime(f.createdAt))),
+    el('td', {}, select),
+    el('td', {}, TYPE_NAMES[f.type] || f.type),
+    el('td', {}, LANG_NAMES[f.lang] || f.lang),
+    el('td', { class: 'name' }, where || el('span', { class: 'muted' }, '-')),
+    el('td', { class: 'msg' }, f.message),
+    el('td', { class: 'n' }, remove));
 }
 
 // ── 불러오기 ──
@@ -342,7 +356,7 @@ function showView() {
   if (location.hash !== `#/${view}`) history.replaceState(null, '', `#/${view}`);
   $('#view-title').textContent = VIEWS[view];
   document.title = `${VIEWS[view]} · 구스링 관리자`;
-  $('#stats-controls').hidden = view !== 'stats';
+  for (const bar of document.querySelectorAll('.top [data-for]')) bar.hidden = bar.dataset.for !== view;
   for (const page of document.querySelectorAll('[data-page]')) page.hidden = page.dataset.page !== view;
   for (const a of document.querySelectorAll('.menu a[data-view]')) {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
@@ -369,18 +383,28 @@ const ACTION_NAMES = {
   'form.restore': '서식 판 되돌림', 'form_image.upload': '서식 이미지 올림',
 };
 const shortId = (s) => (s.length > 20 ? `${s.slice(0, 8)}…` : s);
+let auditOffset = 0;
 async function loadAudit() {
-  const { data } = await api(`/audit-logs?limit=${PAGE}`);
-  table('#audit', [['시각'], ['누가'], ['무엇'], ['대상']],
-    data.map((x) => {
+  const q = new URLSearchParams({ offset: String(auditOffset), limit: String(PAGE) });
+  if ($('#audit-group').value) q.set('group', $('#audit-group').value);
+  const { data, page } = await api(`/audit-logs?${q}`);
+  $('#audit').replaceChildren(
+    el('thead', {}, el('tr', {}, ['시각', '누가', '무엇', '대상'].map((h) => el('th', {}, h)))),
+    el('tbody', {}, data.length === 0 ? emptyRow(4, '기록이 없습니다.') : data.map((x) => {
       let target = x.target ? shortId(x.target) : '';
       if (x.action === 'feedback.status' && x.detail) target += ` → ${STATUS_NAMES[x.detail.status] || x.detail.status}`;
       if (x.action === 'user.role' && x.detail) target += ` → ${ROLE_NAMES[x.detail.to] || x.detail.to}`;
       if (x.action.startsWith('form.') && x.detail?.key) target = x.detail.version ? `${x.detail.key} ${x.detail.version}판` : x.detail.key;
       if (x.action === 'user.create' && x.detail) target += ` (${ROLE_NAMES[x.detail.role] || x.detail.role})`;
       const what = x.action === 'user.password' && x.detail && x.detail.temporary ? '비밀번호 초기화' : ACTION_NAMES[x.action] || x.action;
-      return [new Date(x.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }), x.actor, what, target];
-    }));
+      return el('tr', {},
+        el('td', { class: 'time' }, fmtTime(x.createdAt)),
+        el('td', {}, x.actor),
+        el('td', { class: x.action.includes('failed') ? 'warn' : '' }, what),
+        el('td', { class: 'name' }, target || el('span', { class: 'muted' }, '-')));
+    })),
+  );
+  pager('audit', page);
 }
 
 // ── 계정 관리 (계정 관리자만) ──
@@ -397,16 +421,16 @@ function userState(u) {
 async function userAction(path, method, body, done) {
   try {
     await api(`/users${path}`, { method, body: body ? JSON.stringify(body) : undefined });
-    $('#nu-msg').textContent = done;
+    $('#status').textContent = done;
   } catch (e) {
     if (e instanceof AuthError) return showLogin(e.message);
-    $('#nu-msg').textContent = `오류: ${e.message}`;
+    $('#status').textContent = `오류: ${e.message}`;
   }
   await Promise.all([loadUsers(), loadAudit()]).catch(() => null);
 }
 
 function userControls(u) {
-  if (u.username === me.username) return el('span', { class: 'muted small' }, '내 계정 (오른쪽 위에서 비밀번호 바꾸기)');
+  if (u.username === me.username) return el('span', { class: 'muted small' }, '내 계정');
   const role = el('select', { 'aria-label': `${u.username} 역할` },
     Object.entries(ROLE_NAMES).map(([v, name]) => {
       const o = el('option', { value: v }, name);
@@ -436,16 +460,18 @@ function userControls(u) {
 async function loadUsers() {
   if (!me || me.role !== 'manager') return;
   const { data } = await api('/users');
-  const fmtDate = (d) => (d ? new Date(d).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-');
+  const fmtDate = (d) => (d ? fmtTime(d) : '-');
   $('#users').replaceChildren(
-    el('thead', {}, el('tr', {}, ['아이디', '역할', '상태', '마지막 로그인', ''].map((h) => el('th', {}, h)))),
-    el('tbody', {}, data.map((u) =>
-      el('tr', {},
-        el('td', {}, u.username),
+    el('thead', {}, el('tr', {}, ['아이디', '역할', '상태', '마지막 로그인', '관리'].map((h) => el('th', {}, h)))),
+    el('tbody', {}, data.map((u) => {
+      const state = userState(u);
+      return el('tr', {},
+        el('td', {}, el('strong', {}, u.username)),
         el('td', {}, ROLE_NAMES[u.role] || u.role),
-        el('td', {}, userState(u)),
+        el('td', {}, el('span', { class: `pill ${state === '사용' ? 'ok' : 'warn'}` }, state)),
         el('td', {}, fmtDate(u.lastLoginAt)),
-        el('td', {}, userControls(u))))),
+        el('td', {}, userControls(u)));
+    })),
   );
 }
 
@@ -504,6 +530,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#fb-prev').addEventListener('click', () => { fbOffset = Math.max(0, fbOffset - PAGE); run(loadFeedbacks); });
   $('#fb-next').addEventListener('click', () => { fbOffset += PAGE; run(loadFeedbacks); });
   $('#csv').addEventListener('click', downloadCsv);
+  $('#audit-group').addEventListener('change', () => { auditOffset = 0; run(loadAudit); });
+  $('#audit-prev').addEventListener('click', () => { auditOffset = Math.max(0, auditOffset - PAGE); run(loadAudit); });
+  $('#audit-next').addEventListener('click', () => { auditOffset += PAGE; run(loadAudit); });
   // ── 비밀번호 바꾸기 ──
   const dialog = $('#pw-dialog');
   const resetPwForm = () => {
@@ -598,6 +627,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // ── 계정 추가·초기화 (계정 관리자) ──
+  const userDialog = $('#user-dialog');
+  $('#nu-open').addEventListener('click', () => {
+    $('#nu-name').value = '';
+    $('#nu-role').value = 'staff';
+    $('#nu-pw').value = generatePassword();
+    $('#nu-error').textContent = '';
+    userDialog.showModal();
+    $('#nu-name').focus();
+  });
+  const closeUser = () => { userDialog.close(); $('#nu-pw').value = ''; };
+  $('#nu-cancel').addEventListener('click', closeUser);
   $('#nu-gen').addEventListener('click', () => { $('#nu-pw').value = generatePassword(); });
   $('#user-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -608,14 +648,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     submit.disabled = true;
     try {
       await api('/users', { method: 'POST', body: JSON.stringify({ username, role, temporaryPassword }) });
-      const msg = $('#nu-msg');
-      msg.replaceChildren(`${username}(${ROLE_NAMES[role]}) 계정을 만들었습니다. 임시 비밀번호 `, el('span', { class: 'temp-pw' }, temporaryPassword), ' 를 직접 전달해 주세요.');
-      $('#nu-name').value = '';
-      $('#nu-pw').value = '';
+      closeUser();
+      $('#status').replaceChildren(`${username}(${ROLE_NAMES[role]}) 계정을 만들었습니다. 임시 비밀번호 `, el('span', { class: 'temp-pw' }, temporaryPassword), ' 를 직접 전달해 주세요.');
       await Promise.all([loadUsers(), loadAudit()]);
     } catch (err) {
-      if (err instanceof AuthError) showLogin(err.message);
-      else $('#nu-msg').textContent = `오류: ${err.message}`;
+      if (err instanceof AuthError) { closeUser(); showLogin(err.message); }
+      else $('#nu-error').textContent = err.message;
     } finally {
       submit.disabled = false;
     }
@@ -637,7 +675,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       await api(`/users/${encodeURIComponent(target)}/password`, { method: 'POST', body: JSON.stringify({ temporaryPassword }) });
       closeReset();
-      $('#nu-msg').replaceChildren(`${target}의 비밀번호를 초기화했습니다. 임시 비밀번호 `, el('span', { class: 'temp-pw' }, temporaryPassword), ' 를 직접 전달해 주세요.');
+      $('#status').replaceChildren(`${target}의 비밀번호를 초기화했습니다. 임시 비밀번호 `, el('span', { class: 'temp-pw' }, temporaryPassword), ' 를 직접 전달해 주세요.');
       await Promise.all([loadUsers(), loadAudit()]);
     } catch (err) {
       if (err instanceof AuthError) { closeReset(); showLogin(err.message); }
