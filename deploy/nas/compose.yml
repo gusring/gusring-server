@@ -126,6 +126,26 @@ services:
       resources:
         limits: { memory: 128m }
 
+  # main에 병합되면 자동 배포 (auto-deploy.sh, README "자동 배포"). 2분마다 GHCR의 main 이미지를 확인한다
+  # 멈추기: .env에 AUTO_DEPLOY=0. 기록: deploy-log.txt
+  # Docker 소켓으로 NAS의 컨테이너를 다룬다 (바깥 포트 없음). 이 폴더를 같은 경로로 붙여야
+  # 안에서 실행한 docker compose의 상대 경로(./nginx 등)가 NAS의 실제 경로와 맞는다
+  deployer:
+    image: docker:27-cli
+    restart: unless-stopped
+    environment:
+      TZ: KST-9
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/share/Container/gusring
+    working_dir: /share/Container/gusring
+    # 매번 파일을 새로 읽으므로 auto-deploy.sh가 바뀌면 다음 확인부터 새 내용으로 돈다
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do sh auto-deploy.sh || true; sleep 120 & wait $${!}; done"]
+    networks: [egress]
+    deploy:
+      resources:
+        limits: { memory: 256m }
+
 networks:
   internal: {}
   egress: {}

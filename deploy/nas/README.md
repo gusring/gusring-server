@@ -43,9 +43,31 @@ bash issue-cert.sh                       # (처음 한 번) ZeroSSL 계정 등�
 bash issue-cert-dns.sh                   # 실제 발급은 DNS 인증으로 (아래 "인증서")
 ```
 
-## 새 버전 올리기
+## 자동 배포 (main에 병합하면)
 
-저장소 루트에서 (Git Bash, 로컬 테스트 DB `npm run db:up` 필요):
+`main`에 병합 → CI(테스트·이미지 확인) 통과 → CI의 `publish`가 GHCR에 이미지를 올림
+(`ghcr.io/gusring/gusring-server:<커밋 7자리>`, `:main`, `gusring-migrate:<커밋 7자리>`)
+→ NAS의 `deployer` 컨테이너가 2분마다 `:main`을 확인해 바뀌었으면 배포한다 (`auto-deploy.sh`).
+병합부터 반영까지 대략 5분. CI가 실패한 커밋은 이미지가 올라가지 않으므로 배포되지 않는다.
+
+순서는 손 배포와 같다: 이미지 받기 → DB 백업 → 설정 파일 갱신(`.env` 제외, 그 커밋의 `deploy/nas`)
+→ `TAG` 바꾸고 재시작 → app이 healthy인지 확인. 90초 안에 healthy가 아니면 이전 `TAG`로 되돌리고,
+그 커밋은 다시 시도하지 않는다 (고쳐서 다시 병합).
+
+```bash
+cat deploy-log.txt                 # 자동 배포 기록 (시작·완료·실패·되돌림)
+docker compose logs deployer       # 확인 실패(네트워크 등)까지 보려면
+```
+
+- 멈추기: `.env`에 `AUTO_DEPLOY=0` (다음 확인부터 적용). 다시 켜려면 줄을 지우거나 `1`
+- 브랜치를 손으로 올려 시험할 때는 먼저 멈춘다. 켜져 있으면 `main`이 다시 올라온다
+- 손으로 `rollback` 해도 `main`이 그대로면 다시 올리지 않는다 (처리한 커밋은 `.auto-deploy-last`에 기록)
+- `deployer` 자신은 자동으로 다시 띄우지 않는다. `compose.yml`의 deployer 부분이 바뀌면 `docker compose up -d deployer`
+- 오래된 이미지는 최근 5개 버전만 남긴다
+
+## 새 버전 올리기 (손으로)
+
+자동 배포가 멈췄거나, 브랜치를 시험하거나, 급히 되돌릴 때. 저장소 루트에서 (Git Bash, 로컬 테스트 DB `npm run db:up` 필요):
 
 ```bash
 bash deploy/nas/deploy.sh            # 현재 커밋 배포 (약 2분)
