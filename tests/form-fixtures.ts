@@ -59,13 +59,14 @@ export function validDefinition(imageId: string): FormDefinition {
         koLabel: '성별',
         label: L('성별'),
         help: L('도움말'),
-        area: { x: 10, y: 40, w: 100, h: 20 },
+        area: { x: 10, y: 40, w: 170, h: 20 }, // 추가 입력칸(x 120~170)까지 칸 영역 안
         input: {
           kind: 'choice',
           mark: 'circle',
           options: [
-            { value: '1', label: L('남'), ko: '남', mark: { x: 20, y: 50 } },
-            { value: '2', label: L('여'), ko: '여', mark: { x: 60, y: 50 } },
+            // 다른 언어 칸에 한글이 남으면 「번역 안 됨」이라 실제 번역처럼 둔다
+            { value: '1', label: { ko: '남', en: 'Male', zh: '男', ja: '男', vi: 'Nam' }, ko: '남', mark: { x: 20, y: 50 } },
+            { value: '2', label: { ko: '여', en: 'Female', zh: '女', ja: '女', vi: 'Nữ' }, ko: '여', mark: { x: 60, y: 50 } },
           ],
           extra: { key: 'note', box: { x: 120, y: 40, w: 50, h: 20 }, when: ['2'] },
         },
