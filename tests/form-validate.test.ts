@@ -52,6 +52,33 @@ describe('validateDefinition', () => {
     ]));
   });
 
+  it('값 상자·○✓ 위치가 칸 영역 밖이면 (영역만 다시 그린 경우) — 선 두께 4px는 봐줌', () => {
+    const d = base();
+    d.fields[0]!.area = { x: 10, y: 100, w: 100, h: 20 }; // 값 상자(y 10)는 예전 자리에 남음
+    const sex = d.fields[1]!.input;
+    if (sex.kind !== 'choice') throw new Error();
+    sex.options[1]!.mark = { x: 60, y: 90 };
+    const birth = d.fields[2]!.input;
+    if (birth.kind !== 'date' || !birth.boxes) throw new Error();
+    birth.boxes.d = { ...birth.boxes.d, x: 142, w: 22 }; // 오른쪽 끝 164 = 영역 160 + 4 → 통과
+    expect(check(d)).toEqual([
+      { fieldId: 'child', message: '값 상자가 칸 영역 밖에 있음 (값이 엉뚱한 곳에 인쇄됨)' },
+      { fieldId: 'sex', message: '선택지 2 표시 위치가 칸 영역 밖' },
+    ]);
+  });
+
+  it('선택지의 다른 언어 칸에 한글이 남아 있으면 번역 안 됨 (기본 선택지 「선택 1」 등)', () => {
+    const d = base();
+    const sex = d.fields[1]!.input;
+    if (sex.kind !== 'choice') throw new Error();
+    sex.options[0]!.label = { ko: '선택 1', en: '선택 1', zh: '选择 1', ja: '選択 1', vi: 'Lựa chọn 1' };
+    sex.options[1]!.label.vi = 'Nữ (여)';
+    expect(check(d)).toEqual([
+      { fieldId: 'sex', message: '선택지 1 en 번역 안 됨 (한글이 남아 있음)' },
+      { fieldId: 'sex', message: '선택지 2 vi 번역 안 됨 (한글이 남아 있음)' },
+    ]);
+  });
+
   it('비어 있는 초안(쪽·칸 없음)은 공개 불가', () => {
     const d = base();
     d.pages = [];

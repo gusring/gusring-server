@@ -33,6 +33,15 @@ export function valueBoxes(input: InputSpec): Box[] {
 const inside = (b: Box, pg: { width: number; height: number }) =>
   b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= pg.width && b.y + b.h <= pg.height;
 
+/** 칸 영역 밖으로 나갔는지 (선 두께만큼 4px는 봐준다) */
+const SLACK = 4;
+const boxInArea = (b: Box, a: Box) =>
+  b.x >= a.x - SLACK && b.y >= a.y - SLACK && b.x + b.w <= a.x + a.w + SLACK && b.y + b.h <= a.y + a.h + SLACK;
+const pointInArea = (p: { x: number; y: number }, a: Box) =>
+  p.x >= a.x - SLACK && p.y >= a.y - SLACK && p.x <= a.x + a.w + SLACK && p.y <= a.y + a.h + SLACK;
+/** 한국어 말고 다른 언어 칸에 한글이 남아 있으면 번역하지 않은 것 (예: 기본 선택지 「선택 1」) */
+const HANGUL = /[\u3131-\u318e\uac00-\ud7a3]/;
+
 /**
  * imageSize: 올려 둔 이미지의 실제 크기 (모르면 undefined → 크기 비교를 건너뜀)
  */
@@ -89,6 +98,7 @@ export function validateDefinition(
     }
     if (!inside(f.area, pg)) add('칸 영역이 쪽 밖으로 나감', id);
     if (valueBoxes(f.input).some((b) => !inside(b, pg))) add('값 상자가 쪽 밖으로 나감', id);
+    else if (valueBoxes(f.input).some((b) => !boxInArea(b, f.area))) add('값 상자가 칸 영역 밖에 있음 (값이 엉뚱한 곳에 인쇄됨)', id);
     if (f.badgeAt && (f.badgeAt.x < 0 || f.badgeAt.y < 0 || f.badgeAt.x > pg.width || f.badgeAt.y > pg.height)) add('번호 위치가 쪽 밖', id);
 
     const input = f.input;
@@ -106,6 +116,8 @@ export function validateDefinition(
         checkL(`선택지 ${o.value}`, o.label, id);
         if (!o.ko?.trim()) add(`선택지 ${o.value}의 한국어(ko) 없음`, id);
         if (o.mark.x < 0 || o.mark.y < 0 || o.mark.x > pg.width || o.mark.y > pg.height) add(`선택지 ${o.value} 표시 위치가 쪽 밖`, id);
+        else if (!pointInArea(o.mark, f.area)) add(`선택지 ${o.value} 표시 위치가 칸 영역 밖`, id);
+        for (const lang of LANGS) if (lang !== 'ko' && HANGUL.test(o.label?.[lang] ?? '')) add(`선택지 ${o.value} ${lang} 번역 안 됨 (한글이 남아 있음)`, id);
       }
       if (input.extra?.label) checkL('추가 입력칸 라벨', input.extra.label, id);
       for (const w of input.extra?.when ?? []) if (!values.includes(w)) add(`추가 입력칸 조건 ${w}가 선택지에 없음`, id);
