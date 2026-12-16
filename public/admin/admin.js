@@ -338,6 +338,8 @@ function showView() {
   }
   if (!VIEWS[next] || (next === 'users' && (!me || me.role !== 'manager'))) next = 'stats';
   view = next;
+  // 못 가는 화면(없는 주소, 일반 관리자의 계정 관리)이면 주소도 실제 화면에 맞춘다
+  if (location.hash !== `#/${view}`) history.replaceState(null, '', `#/${view}`);
   $('#view-title').textContent = VIEWS[view];
   document.title = `${VIEWS[view]} · 구스링 관리자`;
   $('#stats-controls').hidden = view !== 'stats';
@@ -543,13 +545,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const wasForced = Boolean(dialog.dataset.forced);
         dialog.dataset.forced = '';
         closePw();
-        $('#status').textContent = json.message;
         if (wasForced) {
           me.mustChangePassword = false;
-          await loadAll();
+          await loadAll(); // 다 불러온 뒤에 안내를 띄운다 (먼저 띄우면 불러오기가 지운다)
         } else {
           loadAudit().catch(() => null);
         }
+        $('#status').textContent = json.message;
       } else if (res.status === 401) {
         closePw();
         showLogin('로그인이 끝났습니다. 다시 로그인해 주세요.');
