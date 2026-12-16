@@ -51,7 +51,8 @@ function clearApp() {
     $(id).replaceChildren();
   }
   $('#fb-page').textContent = '';
-  $('#users-card').hidden = true;
+  $('#menu-users').hidden = true;
+  $('#fb-new').hidden = true;
 }
 
 function showLogin(message, notice = false) {
@@ -266,14 +267,14 @@ function feedbackItem(f) {
     }));
   select.addEventListener('change', () => run(async () => {
     await api(`/feedbacks/${f.id}`, { method: 'PATCH', body: JSON.stringify({ status: select.value }) });
-    await Promise.all([loadFeedbacks(), loadAudit()]);
+    await Promise.all([loadFeedbacks(), loadAudit(), loadNewCount()]);
   }, '상태를 바꿨습니다.'));
   const remove = el('button', { type: 'button', class: 'danger' }, '삭제');
   remove.addEventListener('click', () => {
     if (!confirm('이 피드백을 지울까요? 되돌릴 수 없습니다.')) return;
     run(async () => {
       await api(`/feedbacks/${f.id}`, { method: 'DELETE' });
-      await Promise.all([loadFeedbacks(), loadAudit()]);
+      await Promise.all([loadFeedbacks(), loadAudit(), loadNewCount()]);
     }, '피드백을 삭제했습니다.');
   });
   const where = f.formNo !== null || f.formKey ? formLabel(f.formNo, f.formKey) : null;
@@ -314,11 +315,46 @@ async function run(fn, done) {
   status.textContent = '불러오는 중…';
   try {
     await fn();
-    status.textContent = done || `${$('#from').value} ~ ${$('#to').value} (한국 시간)`;
+    status.textContent = done || rangeText();
   } catch (e) {
     if (e instanceof AuthError) showLogin(e.message);
     else status.textContent = `오류: ${e.message}`;
   }
+}
+
+// ── 왼쪽 메뉴 (화면 바꾸기) ──
+const VIEWS = { stats: '통계', feedback: '의견', users: '계정 관리', audit: '관리 기록' };
+let view = 'stats';
+/** 기간은 통계 화면에서만 뜻이 있다 */
+const rangeText = () => (view === 'stats' ? `${$('#from').value} ~ ${$('#to').value} (한국 시간)` : '');
+
+function showView() {
+  let next = location.hash.replace(/^#\/?/, '');
+  // 서식 관리 화면의 「비밀번호 바꾸기」는 #/password로 온다
+  if (next === 'password') {
+    history.replaceState(null, '', '#/stats');
+    next = 'stats';
+    if (!me.mustChangePassword) openPassword(false);
+  }
+  if (!VIEWS[next] || (next === 'users' && (!me || me.role !== 'manager'))) next = 'stats';
+  view = next;
+  $('#view-title').textContent = VIEWS[view];
+  document.title = `${VIEWS[view]} · 구스링 관리자`;
+  $('#stats-controls').hidden = view !== 'stats';
+  for (const page of document.querySelectorAll('[data-page]')) page.hidden = page.dataset.page !== view;
+  for (const a of document.querySelectorAll('.menu a[data-view]')) {
+    if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  $('#status').textContent = rangeText();
+  window.scrollTo(0, 0);
+}
+
+/** 메뉴의 의견 옆에 새 글 개수 */
+async function loadNewCount() {
+  const { page } = await api('/feedbacks?status=new&offset=0&limit=1');
+  $('#fb-new').textContent = page.total > 99 ? '99+' : String(page.total);
+  $('#fb-new').hidden = page.total === 0;
 }
 
 // ── 관리 기록 ──
@@ -419,7 +455,7 @@ function openReset(username) {
   $('#reset-dialog').showModal();
 }
 
-const loadAll = () => run(() => Promise.all([loadStats(), loadFeedbacks(), loadAudit(), loadUsers()]));
+const loadAll = () => run(() => Promise.all([loadStats(), loadFeedbacks(), loadAudit(), loadUsers(), loadNewCount()]));
 
 async function downloadCsv() {
   await run(async () => {
@@ -436,7 +472,8 @@ async function downloadCsv() {
 async function enter(info) {
   me = info;
   $('#who').textContent = `${me.username} · ${ROLE_NAMES[me.role] || me.role}`;
-  $('#users-card').hidden = me.role !== 'manager';
+  $('#menu-users').hidden = me.role !== 'manager';
+  showView();
   $('#login').hidden = true;
   $('#app').hidden = false;
   // 임시 비밀번호면 바꾸기 전에는 다른 기능이 막혀 있다 → 바꾸기 창부터
@@ -454,6 +491,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     fetch(f).then((r) => r.json()).catch(() => ({})))); // 못 받으면 이름 없이 번호·id만
 
   setDays(30);
+  window.addEventListener('hashchange', () => { if (me) showView(); });
   for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', () => { setDays(Number(b.dataset.days)); loadAll(); });
   $('#apply').addEventListener('click', () => {
     for (const b of document.querySelectorAll('.seg button')) b.classList.remove('on');

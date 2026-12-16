@@ -23,32 +23,45 @@
     </form>
   </main>
 
-  <!-- 통계 -->
-  <div id="app" hidden>
-    <header class="top">
-      <h1>구스링 관리자</h1>
-      <div class="controls">
-        <div class="seg" role="group" aria-label="기간">
-          <button type="button" data-days="7">7일</button>
-          <button type="button" data-days="30">30일</button>
-          <button type="button" data-days="90">90일</button>
-        </div>
-        <label class="range">
-          <input id="from" type="date" aria-label="시작일"> ~ <input id="to" type="date" aria-label="끝일">
-        </label>
-        <button type="button" id="apply">조회</button>
-        <button type="button" id="csv">CSV 받기</button>
-        <a href="forms/" class="link-button">서식 관리</a>
-        <span id="who" class="muted"></span>
-        <button type="button" id="pw-open" class="ghost">비밀번호 바꾸기</button>
-        <button type="button" id="logout" class="ghost">로그아웃</button>
+  <!-- 관리 화면: 왼쪽 메뉴 + 오른쪽 내용. 주소 #/stats · #/feedback · #/users · #/audit -->
+  <div id="app" class="shell" hidden>
+    <nav class="side" aria-label="관리 메뉴">
+      <a href="#/stats" class="brand">구스링 관리자</a>
+      <ul class="menu">
+        <li><a href="#/stats" data-view="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>통계</a></li>
+        <li><a href="#/feedback" data-view="feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>의견<span id="fb-new" class="count" hidden></span></a></li>
+        <li><a href="forms/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>서식 관리</a></li>
+        <li id="menu-users" hidden><a href="#/users" data-view="users"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>계정 관리</a></li>
+        <li><a href="#/audit" data-view="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>관리 기록</a></li>
+      </ul>
+      <div class="side-foot">
+        <p id="who" class="muted small"></p>
+        <button type="button" id="pw-open" class="side-btn">비밀번호 바꾸기</button>
+        <button type="button" id="logout" class="side-btn">로그아웃</button>
       </div>
-    </header>
-    <p id="status" class="status" role="status"></p>
+    </nav>
 
-    <section class="cards" id="cards"></section>
+    <div class="main">
+      <header class="top">
+        <h1 id="view-title">통계</h1>
+        <div class="controls" id="stats-controls">
+          <div class="seg" role="group" aria-label="기간">
+            <button type="button" data-days="7">7일</button>
+            <button type="button" data-days="30">30일</button>
+            <button type="button" data-days="90">90일</button>
+          </div>
+          <label class="range">
+            <input id="from" type="date" aria-label="시작일"> ~ <input id="to" type="date" aria-label="끝일">
+          </label>
+          <button type="button" id="apply">조회</button>
+          <button type="button" id="csv">CSV 받기</button>
+        </div>
+      </header>
+      <p id="status" class="status" role="status"></p>
 
-    <div class="grid">
+      <div data-page="stats">
+        <section class="cards" id="cards"></section>
+        <div class="grid">
       <section class="card wide">
         <h2>날짜별 <span class="legend"><i class="sw a"></i>방문자 <i class="sw b"></i>서식 조회</span></h2>
         <div id="daily" class="chart"></div>
@@ -84,9 +97,12 @@
           <div><h3>안내를 많이 연 칸</h3><ol id="fields" class="terms"></ol></div>
         </div>
       </section>
+        </div>
+      </div>
 
+      <div data-page="feedback" class="grid one" hidden>
       <section class="card wide">
-        <h2>피드백
+        <h2>상태
           <select id="fb-status" aria-label="상태로 거르기">
             <option value="">전체</option>
             <option value="new">새 글</option>
@@ -101,9 +117,11 @@
           <button type="button" id="fb-next">다음</button>
         </div>
       </section>
+      </div>
 
-      <section class="card wide" id="users-card" hidden>
-        <h2>계정 관리 <span class="legend">계정 관리자에게만 보입니다</span></h2>
+      <div data-page="users" class="grid one" hidden>
+      <section class="card wide">
+        <h2>계정 목록</h2>
         <div class="table-wrap"><table id="users"></table></div>
         <form id="user-form" class="inline-form">
           <h3>계정 추가</h3>
@@ -121,11 +139,14 @@
         <p id="nu-msg" class="status" role="status"></p>
         <p class="muted small">새 계정은 임시 비밀번호로 처음 로그인한 뒤 자기 비밀번호로 바꿔야 쓸 수 있습니다. 임시 비밀번호는 직접 전달해 주세요.</p>
       </section>
+      </div>
 
+      <div data-page="audit" class="grid one" hidden>
       <section class="card wide">
-        <h2>관리 기록 <span class="legend">최근 20개</span></h2>
+        <h2>최근 20개</h2>
         <div class="table-wrap"><table id="audit"></table></div>
       </section>
+      </div>
     </div>
   </div>
   <!-- 비밀번호 바꾸기 -->
