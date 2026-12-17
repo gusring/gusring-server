@@ -11,13 +11,13 @@ const text = (max = 2000) => z.string().max(max);
 const coord = z.number().finite().min(-100000).max(100000);
 
 /** 다국어 문자열 (5개 국어 모두 칸은 있어야 한다. 비어 있는지는 공개할 때 확인) */
-export const langText = z
+const langText = z
   .object({ ko: text(), en: text(), zh: text(), ja: text(), vi: text() })
   .strict()
   .openapi('FormLangText', { description: '5개 국어 문자열' });
 
-export const FORM_CATEGORIES = ['FAMILY', 'CERT', 'RESIDENCE', 'ID_SEAL', 'VEHICLE'] as const;
-export const formCategory = z.enum(FORM_CATEGORIES).openapi({ description: '분류', example: 'FAMILY' });
+const FORM_CATEGORIES = ['FAMILY', 'CERT', 'RESIDENCE', 'ID_SEAL', 'VEHICLE'] as const;
+const formCategory = z.enum(FORM_CATEGORIES).openapi({ description: '분류', example: 'FAMILY' });
 
 const box = z
   .object({ x: coord, y: coord, w: coord, h: coord, align: z.enum(['left', 'center', 'right']).optional() })
@@ -73,7 +73,7 @@ const idnumInput = z
   .strict()
   .refine((v) => (v.box ? !v.front && !v.back : Boolean(v.front && v.back)), 'idnum은 front·back 둘 다 또는 box 하나만');
 
-export const inputSpec = z
+const inputSpec = z
   .discriminatedUnion('kind', [textInput, dateInput, datetimeInput, choiceInput, countryInput, idnumInput])
   .openapi('FormInputSpec', { description: 'text · date · datetime · choice · country · idnum' });
 
@@ -82,7 +82,7 @@ const copySource = z
   .strict()
   .openapi('FormCopySource');
 
-export const fieldDef = z
+const fieldDef = z
   .object({
     id: text(64),
     section: text(64),
@@ -206,14 +206,6 @@ export const adminFormItem = z
   .openapi('AdminForm');
 
 export const publishResult = z.object({ version: z.number() }).openapi('PublishFormResult');
-
-export const formConflictDetails = z
-  .object({ draftUpdatedAt: dateTime, draftUpdatedBy: z.string() })
-  .openapi('FormConflictDetails', { description: 'FORM_CONFLICT의 details: 지금 저장된 초안의 시각·저장한 사람' });
-
-export const formProblem = z
-  .object({ fieldId: z.string().optional(), message: z.string() })
-  .openapi('FormProblem', { description: 'FORM_INVALID의 details 항목 (fieldId가 없으면 서식 전체)' });
 
 export const formVersionItem = z
   .object({ version: z.number(), publishedBy: z.string(), publishedAt: dateTime })

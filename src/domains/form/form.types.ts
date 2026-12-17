@@ -83,7 +83,7 @@ export type InputSpec =
   | { kind: 'idnum'; box: Box; front?: undefined; back?: undefined };
 
 /** 다른 항목 값을 복사해 오는 단축 버튼 */
-export interface CopySource {
+interface CopySource {
   field: string;
   label: L;
   /** 원본 key → 대상 key */
@@ -116,7 +116,6 @@ export interface FieldDef {
 // ─────────────────────────────────────────────────────────────
 
 export type CategoryKey = 'FAMILY' | 'CERT' | 'RESIDENCE' | 'ID_SEAL' | 'VEHICLE';
-export const CATEGORY_KEYS: CategoryKey[] = ['FAMILY', 'CERT', 'RESIDENCE', 'ID_SEAL', 'VEHICLE'];
 
 export interface DefinitionPage {
   /** 서버 form_image id (PNG 내용의 SHA-256) */

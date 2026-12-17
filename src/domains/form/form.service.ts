@@ -13,7 +13,7 @@ type Db = Parameters<Parameters<typeof repo.transaction>[0]>[0];
 const emptyL = () => ({ ko: '', en: '', zh: '', ja: '', vi: '' });
 
 /** 정의 없이 만들 때의 빈 초안 */
-export const emptyDefinition = (): FormDefinition => ({
+const emptyDefinition = (): FormDefinition => ({
   title: emptyL(), desc: emptyL(), category: 'CERT', pages: [], sections: [], fields: [],
 });
 

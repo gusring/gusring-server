@@ -4,10 +4,10 @@ import { AppError } from './response.js';
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const MAX_RANGE_DAYS = 366;
+const MAX_RANGE_DAYS = 366;
 
 /** 시각 → 한국 날짜 (YYYY-MM-DD) */
-export function kstDate(ms: number): string {
+function kstDate(ms: number): string {
   return new Date(ms + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
 

@@ -11,8 +11,8 @@ import {
 } from './form.schema.js';
 
 /** 서식 정의는 100KB(전체 기본)를 넘을 수 있다. app.ts가 이 경로는 전체 JSON 읽기를 건너뛴다 */
-export const ADMIN_FORM_JSON_LIMIT = '1mb';
-export const FORM_IMAGE_LIMIT = '4mb';
+const ADMIN_FORM_JSON_LIMIT = '1mb';
+const FORM_IMAGE_LIMIT = '4mb';
 
 const ok = (description: string, schema: z.ZodType) => ({ description, content: { 'application/json': { schema: success(schema) } } });
 

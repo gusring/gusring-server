@@ -15,7 +15,7 @@ export class AppError extends Error {
   }
 }
 
-export interface Page {
+interface Page {
   offset: number;
   limit: number;
   total: number;

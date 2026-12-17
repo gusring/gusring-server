@@ -11,7 +11,7 @@ const publishedJoin = Prisma.sql`
   FROM form f JOIN form_version v ON v.form_id = f.id AND v.version = f.published_version
   WHERE f.deleted_at IS NULL`;
 
-export type AdminFormRow = {
+type AdminFormRow = {
   id: string; key: string; form_no: number; title: unknown; category: string;
   draft_updated_at: Date; draft_updated_by: string; published_version: number | null; published_at: Date | null;
   has_unpublished_changes: boolean;

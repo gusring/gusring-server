@@ -3,7 +3,7 @@
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const IEND = Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
-export const PNG_MAX_SIDE = 20000;
+const PNG_MAX_SIDE = 20000;
 
 export function readPngSize(buf: Buffer): { width: number; height: number } | null {
   if (buf.length < 8 + 25 + IEND.length) return null;

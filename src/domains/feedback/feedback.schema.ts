@@ -2,11 +2,11 @@ import { z } from '../../config/zod.js';
 import { FEEDBACK_STATUSES, FEEDBACK_TYPES } from '../../constants/enums.js';
 import { fieldIdSchema, formKeySchema, formNoSchema, langSchema, pageQuery } from '../../utils/common-schema.js';
 
-export const feedbackTypeSchema = z.enum(FEEDBACK_TYPES).openapi({
+const feedbackTypeSchema = z.enum(FEEDBACK_TYPES).openapi({
   description: 'general 일반 의견 · translation 번역 오류 · guide 칸 안내 오류 · bug 사이트 오류',
   example: 'guide',
 });
-export const feedbackStatusSchema = z.enum(FEEDBACK_STATUSES).openapi({ description: '처리 상태', example: 'new' });
+const feedbackStatusSchema = z.enum(FEEDBACK_STATUSES).openapi({ description: '처리 상태', example: 'new' });
 
 export const createFeedbackBody = z
   .object({

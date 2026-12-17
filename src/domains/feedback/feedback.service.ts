@@ -5,7 +5,7 @@ import { feedbackRepository as repo, isRecordNotFound } from './feedback.reposit
 import type { CreateFeedbackBody, ListFeedbackQuery } from './feedback.schema.js';
 
 // 같은 사람(ip_hash)이 이 시간 안에 이만큼 넘게 보내면 429
-export const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
 export const RATE_MAX = 5;
 
 export const feedbackService = {

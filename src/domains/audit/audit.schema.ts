@@ -1,10 +1,10 @@
 import { z } from '../../config/zod.js';
 import { pageQuery } from '../../utils/common-schema.js';
 
-export const AUDIT_ACTIONS = ['login', 'login_failed', 'logout', 'password_failed', 'feedback.status', 'feedback.delete', 'user.create', 'user.password', 'user.disable', 'user.enable', 'user.unlock', 'user.role', 'form.create', 'form.update', 'form.publish', 'form.delete'] as const;
+const AUDIT_ACTIONS = ['login', 'login_failed', 'logout', 'password_failed', 'feedback.status', 'feedback.delete', 'user.create', 'user.password', 'user.disable', 'user.enable', 'user.unlock', 'user.role', 'form.create', 'form.update', 'form.publish', 'form.delete'] as const;
 
 /** 관리 기록 화면의 종류 거르기. login은 로그인·로그아웃·비밀번호 확인 실패, 나머지는 action 앞부분(feedback.·user.·form.) */
-export const AUDIT_GROUPS = ['login', 'feedback', 'user', 'form'] as const;
+const AUDIT_GROUPS = ['login', 'feedback', 'user', 'form'] as const;
 export const LOGIN_ACTIONS = ['login', 'login_failed', 'logout', 'password_failed'];
 
 export const listAuditQuery = pageQuery.extend({
