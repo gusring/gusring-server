@@ -57,3 +57,38 @@ jobs:
             case "$type" in *"$want"*) echo "OK   /$path $type" ;; *) echo "FAIL /$path $type (기대: $want)"; fail=1 ;; esac
           done
           exit $fail
+
+  # main에 들어온 커밋만, 위 두 검사가 통과하면 GHCR에 이미지를 올린다
+  # → NAS의 deployer가 2분 안에 받아 배포한다 (deploy/nas/auto-deploy.sh)
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, docker]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: publish-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 이미지 빌드·올리기 (태그는 deploy.sh와 같은 커밋 앞 7자리)
+        run: |
+          tag=${GITHUB_SHA::7}
+          labels="--label org.opencontainers.image.revision=$GITHUB_SHA --label org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+          docker build --target migrate $labels -t ghcr.io/gusring/gusring-migrate:$tag .
+          docker build --target runtime $labels -t ghcr.io/gusring/gusring-server:$tag .
+          docker push ghcr.io/gusring/gusring-migrate:$tag
+          docker push ghcr.io/gusring/gusring-server:$tag
+      - name: main 표시 옮기기 (그사이 더 새 커밋이 들어왔으면 옮기지 않음)
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then echo "main이 $head 로 앞서 있어 건너뜀"; exit 0; fi
+          docker tag ghcr.io/gusring/gusring-server:${GITHUB_SHA::7} ghcr.io/gusring/gusring-server:main
+          docker push ghcr.io/gusring/gusring-server:main
