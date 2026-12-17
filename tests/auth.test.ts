@@ -213,6 +213,15 @@ describe('관리 기록', () => {
 
     const onlyLogin = await agent.get('/api/v1/admin/audit-logs?action=login');
     expect(onlyLogin.body.data).toHaveLength(1);
+
+    // 종류로 거르기: login은 로그인·로그인 실패·로그아웃 모두, 나머지는 action 앞부분
+    const actions = async (q: string) => (await agent.get(`/api/v1/admin/audit-logs?${q}`)).body.data.map((x: { action: string }) => x.action);
+    expect(await actions('group=login')).toEqual(['login', 'login_failed']);
+    expect(await actions('group=feedback')).toEqual(['feedback.delete', 'feedback.status']);
+    expect(await actions('group=user')).toEqual(['user.create']);
+    expect(await actions('group=form')).toEqual([]);
+    expect(await actions('group=feedback&action=login')).toEqual(['login']);
+    expect((await agent.get('/api/v1/admin/audit-logs?group=nope')).status).toBe(400);
   });
 });
 
