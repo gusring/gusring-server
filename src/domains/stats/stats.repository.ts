@@ -16,7 +16,7 @@ const inRange = (r: DateRange) => Prisma.sql`created_at >= ${r.start} AND create
  * v2는 서식 하나를 목록 여러 항목이 같이 쓰면(24·26번) 같은 번호에 form_key가 둘일 수 있어서, 보여 줄 form_key는 min()으로 하나 고른다.
  */
 const FORM_GROUP = Prisma.sql`form_no, CASE WHEN form_no IS NULL THEN form_key END`;
-export const TOP = 20;
+const TOP = 20;
 
 type Row = Record<string, unknown>;
 type TermRow = { term: string; count: bigint };

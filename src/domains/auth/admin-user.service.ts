@@ -41,7 +41,7 @@ async function wouldLeaveNoManager(tx: Tx, userId: string) {
 const audit = (tx: Tx, actor: string, action: string, target: string, detail?: Prisma.InputJsonValue) =>
   tx.adminAuditLog.create({ data: { actor, action, target, detail } });
 
-export interface AdminUserRow {
+interface AdminUserRow {
   username: string;
   role: AdminRole;
   disabled: boolean;
